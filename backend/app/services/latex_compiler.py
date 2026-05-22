@@ -1,90 +1,153 @@
+import httpx
+import logging
+from typing import List, Dict, Any
 import subprocess
 import tempfile
 import os
+import re
+import io
 from pathlib import Path
-from celery import Task
-from app.celery_app import celery_app
 
-class LatexCompilationTask(Task):
-    """Base task for LaTeX compilation"""
-    max_retries = 3
-    default_retry_delay = 10
+logger = logging.getLogger(__name__)
 
-@celery_app.task(
-    bind=True, 
-    base=LatexCompilationTask,
-    name="compile_latex_document"
-)
-def compile_latex_document(self, tex_content: str, generation_id: str):
-    """
-    Compile LaTeX content to PDF
+class LatexCompiler:
+    """LaTeX compiler using latexonline.cc API with local fallback"""
     
-    Args:
-        tex_content: Raw LaTeX content
-        generation_id: Generation ID for tracking
+    def __init__(self):
+        self.api_url = "https://latexonline.cc/compile"
+        logger.info("✅ Using latexonline.cc for PDF compilation")
     
-    Returns:
-        dict with success status and file paths or errors
-    """
-    try:
-        # Create temporary directory
+    def is_available(self) -> bool:
+        return True
+    
+    def compile_to_pdf(self, main_tex_content: str, project_files: List[Dict[str, Any]] = None) -> bytes:
+        """Compile LaTeX to PDF"""
+        tex_source = main_tex_content
+        
+        if project_files:
+            tex_source = self._resolve_inputs(tex_source, project_files)
+        
+        files_payload = {}
+        if project_files:
+            for f in project_files:
+                filepath = f.get('filepath', f.get('filename', ''))
+                content = f.get('content', '')
+                if filepath and content:
+                    files_payload[filepath] = content
+        
+        try:
+            response = httpx.post(
+                self.api_url,
+                json={
+                    "compiler": "pdflatex",
+                    "source": tex_source,
+                    "files": files_payload if files_payload else None,
+                },
+                timeout=60.0
+            )
+            
+            if response.status_code == 200 and len(response.content) > 100:
+                if response.content[:4] == b'%PDF':
+                    logger.info(f"✅ PDF generated via latexonline.cc: {len(response.content)} bytes")
+                    return response.content
+        except Exception as e:
+            logger.warning(f"latexonline.cc failed: {str(e)}")
+        
+        try:
+            return self._local_compile(main_tex_content, project_files)
+        except Exception as e:
+            logger.error(f"Local compilation also failed: {str(e)}")
+            raise Exception(f"All compilation methods failed. Try downloading as .tex instead.")
+    
+    def _local_compile(self, main_tex_content: str, project_files: List[Dict[str, Any]] = None) -> bytes:
+        """Fallback local compilation using pdflatex"""
         with tempfile.TemporaryDirectory() as tmpdir:
-            tex_file = Path(tmpdir) / "document.tex"
+            tmpdir_path = Path(tmpdir)
             
-            # Write .tex file
-            tex_file.write_text(tex_content)
+            if project_files:
+                for file_info in project_files:
+                    filepath = file_info.get('filepath', file_info.get('filename', 'unknown.tex'))
+                    content = file_info.get('content', '')
+                    if not content or not filepath:
+                        continue
+                    filepath = filepath.replace('./', '').replace('.\\', '')
+                    full_path = tmpdir_path / filepath
+                    full_path.parent.mkdir(parents=True, exist_ok=True)
+                    with open(full_path, 'w', encoding='utf-8', errors='ignore') as f:
+                        f.write(content)
             
-            # Run pdflatex twice (for references)
+            main_tex_path = tmpdir_path / 'main.tex'
+            if not main_tex_path.exists():
+                with open(main_tex_path, 'w', encoding='utf-8') as f:
+                    f.write(main_tex_content)
+            
             for _ in range(2):
-                result = subprocess.run(
-                    ["pdflatex", "-interaction=nonstopmode", str(tex_file)],
-                    cwd=tmpdir,
-                    capture_output=True,
-                    text=True,
-                    timeout=30
+                subprocess.run(
+                    ['pdflatex', '-interaction=nonstopmode', '-output-directory', str(tmpdir_path), 'main.tex'],
+                    capture_output=True, text=True, timeout=60, cwd=str(tmpdir_path)
                 )
-                
-                if result.returncode != 0:
-                    # Parse errors from log
-                    log_file = Path(tmpdir) / "document.log"
-                    if log_file.exists():
-                        log_content = log_file.read_text()
-                        errors = parse_latex_errors(log_content)
-                        return {
-                            "success": False,
-                            "generation_id": generation_id,
-                            "errors": errors,
-                            "log": log_content[-1000:]  # Last 1000 chars
-                        }
             
-            # Read generated PDF
-            pdf_file = Path(tmpdir) / "document.pdf"
+            pdf_file = tmpdir_path / 'main.pdf'
             if pdf_file.exists():
-                with open(pdf_file, "rb") as f:
-                    pdf_content = f.read()
-                
-                return {
-                    "success": True,
-                    "generation_id": generation_id,
-                    "pdf_size": len(pdf_content),
-                    "pdf_content": pdf_content,  # In production, upload to S3
-                }
+                with open(pdf_file, 'rb') as f:
+                    return f.read()
             
-            return {
-                "success": False,
-                "generation_id": generation_id,
-                "errors": ["PDF was not generated"],
-            }
+            raise Exception("Local pdflatex failed")
+    
+    def _resolve_inputs(self, content: str, files: List[Dict[str, Any]]) -> str:
+        """Resolve \input and \include commands"""
+        def replace_input(match):
+            filename = match.group(1).strip()
+            if not filename.endswith('.tex'):
+                filename += '.tex'
+            for f in files:
+                fpath = f.get('filepath', '')
+                fname = f.get('filename', '')
+                if fname == filename or fpath.endswith('/' + filename):
+                    return f.get('content', '')
+            return f'% [File: {filename}]'
+        
+        return re.sub(r'\\(?:input|include)\{([^}]+)\}', replace_input, content)
+    
+    def compile_to_docx(self, main_tex_content: str, project_files: List[Dict[str, Any]] = None) -> bytes:
+        """Convert LaTeX to DOCX"""
+        from docx import Document
+        from docx.shared import Pt, RGBColor
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from datetime import datetime
+        
+        content = main_tex_content
+        if project_files:
+            content = self._resolve_inputs(content, project_files)
+        
+        doc = Document()
+        style = doc.styles['Normal']
+        style.font.name = 'Times New Roman'
+        style.font.size = Pt(12)
+        
+        title_match = re.search(r'\\title\{([^}]*)\}', content)
+        if title_match:
+            heading = doc.add_heading(title_match[1], level=0)
+            heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        
+        body_match = re.search(r'\\begin\{document\}(.*?)\\end\{document\}', content, re.DOTALL)
+        if body_match:
+            body = body_match[1]
+            body = re.sub(r'\\maketitle', '', body)
+            body = re.sub(r'\\tableofcontents', '', body)
             
-    except subprocess.TimeoutExpired:
-        raise self.retry(exc=Exception("Compilation timeout"))
-    except Exception as e:
-        raise self.retry(exc=e)
+            for para_text in body.split('\n\n'):
+                para_text = para_text.strip()
+                if para_text and not para_text.startswith('\\'):
+                    para_text = re.sub(r'\\[a-zA-Z]+\{([^}]*)\}', r'\1', para_text)
+                    para_text = re.sub(r'\\[a-zA-Z]+', '', para_text)
+                    if para_text.strip():
+                        doc.add_paragraph(para_text)
+        
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        buffer.seek(0)
+        return buffer.getvalue()
 
-def parse_latex_errors(log_content: str):
-    """Parse LaTeX log for errors"""
-    errors = []
-    for line in log_content.split("\n"):
-        if line.startswith("!"):
-            errors.append(line.strip())
-    return errors[:10]  # Return first 10 errors
+
+latex_compiler = LatexCompiler()
