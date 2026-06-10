@@ -1,153 +1,112 @@
-import httpx
+import io
+import re
 import logging
 from typing import List, Dict, Any
-import subprocess
-import tempfile
-import os
-import re
-import io
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 class LatexCompiler:
-    """LaTeX compiler using latexonline.cc API with local fallback"""
-    
-    def __init__(self):
-        self.api_url = "https://latexonline.cc/compile"
-        logger.info("✅ Using latexonline.cc for PDF compilation")
-    
-    def is_available(self) -> bool:
-        return True
+    """Simple LaTeX to PDF compiler"""
     
     def compile_to_pdf(self, main_tex_content: str, project_files: List[Dict[str, Any]] = None) -> bytes:
         """Compile LaTeX to PDF"""
+        
         tex_source = main_tex_content
-        
-        if project_files:
-            tex_source = self._resolve_inputs(tex_source, project_files)
-        
-        files_payload = {}
         if project_files:
             for f in project_files:
-                filepath = f.get('filepath', f.get('filename', ''))
                 content = f.get('content', '')
-                if filepath and content:
-                    files_payload[filepath] = content
+                if content and '\\documentclass' in content:
+                    tex_source = content
+                    break
         
+        if not tex_source:
+            raise Exception("No LaTeX content found")
+        
+        # Clean the tex
+        tex_source = self._clean_tex(tex_source)
+        
+        # Generate PDF using ReportLab
+        return self._generate_pdf(tex_source)
+    
+    def _clean_tex(self, content: str) -> str:
+        """Remove duplicate document environments"""
+        begin_count = content.count('\\begin{document}')
+        if begin_count > 1:
+            first = content.find('\\begin{document}')
+            content = content[:first + 16] + content[first + 16:].replace('\\begin{document}', '')
+        
+        end_count = content.count('\\end{document}')
+        if end_count > 1:
+            last = content.rfind('\\end{document}')
+            content = content[:last].replace('\\end{document}', '') + '\\end{document}'
+        
+        return content
+    
+    def _generate_pdf(self, tex_source: str) -> bytes:
+        """Generate PDF with basic formatting"""
         try:
-            response = httpx.post(
-                self.api_url,
-                json={
-                    "compiler": "pdflatex",
-                    "source": tex_source,
-                    "files": files_payload if files_payload else None,
-                },
-                timeout=60.0
-            )
+            from reportlab.lib.pagesizes import A4
+            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+            from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
+            from reportlab.lib.colors import HexColor
             
-            if response.status_code == 200 and len(response.content) > 100:
-                if response.content[:4] == b'%PDF':
-                    logger.info(f"✅ PDF generated via latexonline.cc: {len(response.content)} bytes")
-                    return response.content
+            buffer = io.BytesIO()
+            doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=50, leftMargin=50, topMargin=50, bottomMargin=50)
+            styles = getSampleStyleSheet()
+            story = []
+            
+            # Styles
+            title_style = ParagraphStyle('T', parent=styles['Title'], fontSize=20, alignment=TA_CENTER, spaceAfter=20)
+            section_style = ParagraphStyle('S', parent=styles['Heading2'], fontSize=14, spaceBefore=20, spaceAfter=8)
+            body_style = ParagraphStyle('B', parent=styles['Normal'], fontSize=11, alignment=TA_JUSTIFY, leading=14, spaceAfter=8)
+            
+            # Title
+            title_match = re.search(r'\\title\{([^}]*)\}', tex_source)
+            if title_match:
+                story.append(Paragraph(title_match[1], title_style))
+            
+            # Author
+            author_match = re.search(r'\\author\{([^}]*)\}', tex_source)
+            if author_match:
+                story.append(Paragraph(author_match[1], ParagraphStyle('A', parent=styles['Normal'], fontSize=11, alignment=TA_CENTER, spaceAfter=20)))
+            
+            # Body
+            body_match = re.search(r'\\begin\{document\}(.*?)\\end\{document\}', tex_source, re.DOTALL)
+            if body_match:
+                content = body_match[1]
+                content = re.sub(r'\\maketitle', '', content)
+                
+                # Process sections
+                sections = re.split(r'\\section\{([^}]*)\}', content)
+                for i in range(1, len(sections), 2):
+                    if i + 1 < len(sections):
+                        story.append(Paragraph(f'{sections[i].strip()}', section_style))
+                        
+                        body_text = sections[i + 1]
+                        # Clean LaTeX
+                        body_text = re.sub(r'\\subsection\{([^}]*)\}', r'<br/><b>\1</b><br/>', body_text)
+                        body_text = re.sub(r'\\textbf\{([^}]*)\}', r'<b>\1</b>', body_text)
+                        body_text = re.sub(r'\\textit\{([^}]*)\}', r'<i>\1</i>', body_text)
+                        body_text = re.sub(r'\\cite\{([^}]*)\}', r'[\1]', body_text)
+                        body_text = re.sub(r'\\begin\{itemize\}', '', body_text)
+                        body_text = re.sub(r'\\end\{itemize\}', '', body_text)
+                        body_text = re.sub(r'\\item\s', '• ', body_text)
+                        body_text = re.sub(r'\\[a-zA-Z]+\{([^}]*)\}', r'\1', body_text)
+                        body_text = re.sub(r'\\[a-zA-Z]+', '', body_text)
+                        
+                        for para in body_text.split('\n\n'):
+                            if para.strip():
+                                story.append(Paragraph(para.strip(), body_style))
+            
+            doc.build(story)
+            buffer.seek(0)
+            return buffer.getvalue()
+            
+        except ImportError:
+            raise Exception("ReportLab not installed. Run: pip install reportlab")
         except Exception as e:
-            logger.warning(f"latexonline.cc failed: {str(e)}")
-        
-        try:
-            return self._local_compile(main_tex_content, project_files)
-        except Exception as e:
-            logger.error(f"Local compilation also failed: {str(e)}")
-            raise Exception(f"All compilation methods failed. Try downloading as .tex instead.")
-    
-    def _local_compile(self, main_tex_content: str, project_files: List[Dict[str, Any]] = None) -> bytes:
-        """Fallback local compilation using pdflatex"""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmpdir_path = Path(tmpdir)
-            
-            if project_files:
-                for file_info in project_files:
-                    filepath = file_info.get('filepath', file_info.get('filename', 'unknown.tex'))
-                    content = file_info.get('content', '')
-                    if not content or not filepath:
-                        continue
-                    filepath = filepath.replace('./', '').replace('.\\', '')
-                    full_path = tmpdir_path / filepath
-                    full_path.parent.mkdir(parents=True, exist_ok=True)
-                    with open(full_path, 'w', encoding='utf-8', errors='ignore') as f:
-                        f.write(content)
-            
-            main_tex_path = tmpdir_path / 'main.tex'
-            if not main_tex_path.exists():
-                with open(main_tex_path, 'w', encoding='utf-8') as f:
-                    f.write(main_tex_content)
-            
-            for _ in range(2):
-                subprocess.run(
-                    ['pdflatex', '-interaction=nonstopmode', '-output-directory', str(tmpdir_path), 'main.tex'],
-                    capture_output=True, text=True, timeout=60, cwd=str(tmpdir_path)
-                )
-            
-            pdf_file = tmpdir_path / 'main.pdf'
-            if pdf_file.exists():
-                with open(pdf_file, 'rb') as f:
-                    return f.read()
-            
-            raise Exception("Local pdflatex failed")
-    
-    def _resolve_inputs(self, content: str, files: List[Dict[str, Any]]) -> str:
-        """Resolve \input and \include commands"""
-        def replace_input(match):
-            filename = match.group(1).strip()
-            if not filename.endswith('.tex'):
-                filename += '.tex'
-            for f in files:
-                fpath = f.get('filepath', '')
-                fname = f.get('filename', '')
-                if fname == filename or fpath.endswith('/' + filename):
-                    return f.get('content', '')
-            return f'% [File: {filename}]'
-        
-        return re.sub(r'\\(?:input|include)\{([^}]+)\}', replace_input, content)
-    
-    def compile_to_docx(self, main_tex_content: str, project_files: List[Dict[str, Any]] = None) -> bytes:
-        """Convert LaTeX to DOCX"""
-        from docx import Document
-        from docx.shared import Pt, RGBColor
-        from docx.enum.text import WD_ALIGN_PARAGRAPH
-        from datetime import datetime
-        
-        content = main_tex_content
-        if project_files:
-            content = self._resolve_inputs(content, project_files)
-        
-        doc = Document()
-        style = doc.styles['Normal']
-        style.font.name = 'Times New Roman'
-        style.font.size = Pt(12)
-        
-        title_match = re.search(r'\\title\{([^}]*)\}', content)
-        if title_match:
-            heading = doc.add_heading(title_match[1], level=0)
-            heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        
-        body_match = re.search(r'\\begin\{document\}(.*?)\\end\{document\}', content, re.DOTALL)
-        if body_match:
-            body = body_match[1]
-            body = re.sub(r'\\maketitle', '', body)
-            body = re.sub(r'\\tableofcontents', '', body)
-            
-            for para_text in body.split('\n\n'):
-                para_text = para_text.strip()
-                if para_text and not para_text.startswith('\\'):
-                    para_text = re.sub(r'\\[a-zA-Z]+\{([^}]*)\}', r'\1', para_text)
-                    para_text = re.sub(r'\\[a-zA-Z]+', '', para_text)
-                    if para_text.strip():
-                        doc.add_paragraph(para_text)
-        
-        buffer = io.BytesIO()
-        doc.save(buffer)
-        buffer.seek(0)
-        return buffer.getvalue()
+            raise Exception(f"PDF generation failed: {str(e)}")
 
 
 latex_compiler = LatexCompiler()

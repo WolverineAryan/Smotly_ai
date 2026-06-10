@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  backend:
+    image: ghcr.io/${GITHUB_USERNAME}/smotly-backend:latest
+    container_name: smotly-backend
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./data/smotly.db
+      - SECRET_KEY=${SECRET_KEY}
+      - AI_PROVIDER=groq
+      - AI_MODEL=llama-3.3-70b-versatile
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - CORS_ORIGINS=${CORS_ORIGINS}
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_data:/app/data
+    restart: always
+    networks:
+      - smotly-network
+
+  frontend:
+    image: ghcr.io/${GITHUB_USERNAME}/smotly-frontend:latest
+    container_name: smotly-frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: always
+    networks:
+      - smotly-network
+
+networks:
+  smotly-network:
+    driver: bridge
+
+volumes:
+  backend_data:
