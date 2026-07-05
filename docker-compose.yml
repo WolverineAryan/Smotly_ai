@@ -18,6 +18,7 @@ services:
     volumes:
       - backend_data:/app/data
       - ./backend:/app
+      - tectonic_cache:/root/.cache/Tectonic
     restart: unless-stopped
     networks:
       - smotly-network
@@ -43,3 +44,4 @@ networks:
 
 volumes:
   backend_data:
+  tectonic_cache:

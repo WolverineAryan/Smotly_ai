@@ -1,17 +1,13 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import Providers from '@/components/layout/Providers';
+import { Toaster } from 'react-hot-toast';
 
-const inter = Inter({ 
-  subsets: ['latin'],
-  variable: '--font-inter',
-});
+const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Smotly.ai - AI-Powered LaTeX Report Generator',
-  description: 'Generate professional LaTeX reports and academic papers with AI',
-  keywords: ['LaTeX', 'AI', 'report generator', 'academic papers', 'document generation'],
+  title: 'Smotly.ai | AI LaTeX Assistant IDE',
+  description: 'The premium AI-powered LaTeX editor with automated error healing and database academic citations.',
 };
 
 export default function RootLayout({
@@ -20,11 +16,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full">
-      <body className={`${inter.variable} font-sans h-full antialiased`}>
-        <Providers>
-          {children}
-        </Providers>
+    <html lang="en">
+      <body className={inter.className}>
+        {children}
+        <Toaster position="bottom-right" />
       </body>
     </html>
   );

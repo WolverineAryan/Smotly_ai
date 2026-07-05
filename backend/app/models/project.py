@@ -1,4 +1,4 @@
-﻿from sqlalchemy import Column, String, Text, ForeignKey, JSON
+from sqlalchemy import Column, String, Text, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.db.base import Base
@@ -15,6 +15,5 @@ class Project(Base):
     
     user = relationship("User", back_populates="projects")
     template = relationship("Template", foreign_keys=[template_id])
-    resources = relationship("Resource", back_populates="project", cascade="all, delete-orphan")
     generations = relationship("Generation", back_populates="project", cascade="all, delete-orphan")
     project_files = relationship("ProjectFile", back_populates="project", cascade="all, delete-orphan")

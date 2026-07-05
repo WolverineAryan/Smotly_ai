@@ -6,13 +6,12 @@ from sqlalchemy import Column, DateTime, func
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.config import settings
 
-# Always use SQLite for local dev
-DATABASE_URL = "sqlite+aiosqlite:///./smotly.db"
+DATABASE_URL = settings.DATABASE_URL
 
 engine = create_async_engine(
     DATABASE_URL,
     echo=False,
-    connect_args={"check_same_thread": False}
+    connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {}
 )
 
 AsyncSessionLocal = async_sessionmaker(

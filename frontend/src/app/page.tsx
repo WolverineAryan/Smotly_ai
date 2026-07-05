@@ -1,127 +1,102 @@
 import Link from 'next/link';
-import Navbar from '@/components/layout/Navbar';
 
-export default function HomePage() {
+export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white to-gray-50">
-      <Navbar />
-      
-      <main>
-        {/* Hero Section */}
-        <section className="relative overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-32">
-            <div className="text-center">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-50 text-primary-700 text-sm font-medium mb-8">
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-primary-500" />
-                </span>
-                AI-Powered LaTeX Generation
-              </div>
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+      {/* Navigation */}
+      <header className="bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="h-8 w-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">S</span>
+            <span className="font-semibold text-xl tracking-tight text-slate-900">Smotly.ai</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link href="/auth/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+              Sign In
+            </Link>
+            <Link href="/auth/register" className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors">
+              Get Started
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <main className="flex-grow flex items-center py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-6">
+            <span className="flex h-2 w-2 rounded-full bg-blue-500 animate-pulse"></span>
+            Smotly v2.0 - Clean Slate Rebuild
+          </div>
+          <h1 className="text-5xl font-extrabold text-slate-900 tracking-tight sm:text-6xl max-w-4xl mx-auto leading-tight">
+            The AI-Powered LaTeX IDE that <span className="text-blue-600">Debugs and Cites</span> for you.
+          </h1>
+          <p className="mt-6 text-xl text-slate-500 max-w-2xl mx-auto leading-relaxed">
+            Stop debugging syntax errors and inventing fake citations. Write publication-ready academic papers and documents instantly with Groq-powered AI.
+          </p>
+          <div className="mt-10 flex items-center justify-center gap-4">
+            <Link href="/auth/register" className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors shadow-sm">
+              Create Free Account
+            </Link>
+            <a href="#features" className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-md transition-colors shadow-sm">
+              See How It Works
+            </a>
+          </div>
+
+          {/* Features Grid */}
+          <section id="features" className="mt-32">
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 text-left">
               
-              <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight">
-                <span className="bg-gradient-to-r from-primary-600 via-primary-500 to-accent-600 bg-clip-text text-transparent">
-                  Generate Perfect
-                </span>
-                <br />
-                <span className="text-gray-900">LaTeX Reports in Seconds</span>
-              </h1>
-              
-              <p className="mt-6 text-lg text-gray-600 max-w-2xl mx-auto">
-                Smotly.ai combines AI intelligence with professional LaTeX templates
-                to create publication-ready documents. Upload your research, choose a template,
-                and let our AI handle the formatting.
-              </p>
-              
-              <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-                <Link
-                  href="/auth/register"
-                  className="inline-flex items-center justify-center px-8 py-4 text-base font-medium text-white bg-primary-600 rounded-xl hover:bg-primary-700 shadow-lg hover:shadow-xl transition-all duration-200"
-                >
-                  Start Generating Free
-                  <svg className="ml-2 w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              {/* Feature 1 */}
+              <div className="bg-white p-8 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div className="h-10 w-10 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600 mb-6">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z" />
                   </svg>
-                </Link>
-                <Link
-                  href="/templates"
-                  className="inline-flex items-center justify-center px-8 py-4 text-base font-medium text-gray-700 bg-white border-2 border-gray-200 rounded-xl hover:border-gray-300 hover:bg-gray-50 transition-all duration-200"
-                >
-                  Browse Templates
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Decorative elements */}
-          <div className="absolute top-20 left-10 w-72 h-72 bg-primary-200 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse-slow" />
-          <div className="absolute top-40 right-10 w-72 h-72 bg-accent-200 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse-slow" />
-        </section>
-
-        {/* Features Section */}
-        <section className="py-24 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
-                Everything You Need for Academic Writing
-              </h2>
-              <p className="mt-4 text-lg text-gray-600">
-                Powerful features to streamline your document creation process
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {features.map((feature, index) => (
-                <div
-                  key={feature.title}
-                  className="group p-8 rounded-2xl bg-gray-50 hover:bg-gradient-to-br hover:from-primary-50 hover:to-accent-50 transition-all duration-300 animate-fade-in"
-                  style={{ animationDelay: `${index * 100}ms` }}
-                >
-                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center text-primary-600 mb-4 group-hover:scale-110 transition-transform duration-200">
-                    {feature.icon}
-                  </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                    {feature.title}
-                  </h3>
-                  <p className="text-gray-600">
-                    {feature.description}
-                  </p>
                 </div>
-              ))}
+                <h3 className="text-lg font-bold text-slate-900 mb-2">Academic Citation Engine</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">
+                  Queries real Semantic Scholar database to get valid BibTeX files and citation keys. No more hallucinated citations.
+                </p>
+              </div>
+
+              {/* Feature 2 */}
+              <div className="bg-white p-8 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div className="h-10 w-10 bg-green-50 rounded-lg flex items-center justify-center text-green-600 mb-6">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">Auto-Healing Compiler</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">
+                  When compilation fails, the AI automatically analyzes logs and repairs brackets, imports, or formatting syntax.
+                </p>
+              </div>
+
+              {/* Feature 3 */}
+              <div className="bg-white p-8 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div className="h-10 w-10 bg-orange-50 rounded-lg flex items-center justify-center text-orange-600 mb-6">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">Groq LPU Speeds</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">
+                  Generates LaTeX code blocks in milliseconds using Groq's blazing fast Llama 3 models.
+                </p>
+              </div>
+
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
+
+      {/* Footer */}
+      <footer className="bg-white border-t border-slate-200 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-slate-400 text-xs">
+          &copy; {new Date().getFullYear()} Smotly.ai. All rights reserved.
+        </div>
+      </footer>
     </div>
   );
 }
-
-const features = [
-  {
-    title: 'AI-Powered Generation',
-    description: 'Our advanced AI understands your research context and generates perfectly formatted LaTeX code.',
-    icon: (
-      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-      </svg>
-    ),
-  },
-  {
-    title: 'Professional Templates',
-    description: 'Choose from dozens of pre-built templates for IEEE, APA, ACM, and custom corporate formats.',
-    icon: (
-      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-      </svg>
-    ),
-  },
-  {
-    title: 'Instant Compilation',
-    description: 'Get downloadable PDFs instantly with our cloud-based LaTeX compilation engine. Review errors in real-time.',
-    icon: (
-      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-      </svg>
-    ),
-  },
-];
