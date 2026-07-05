@@ -143,7 +143,10 @@ class AIGenerationService:
 
         system_prompt = (
             "You are a LaTeX compilation debugger. Your job is to analyze compile error logs and fix the source LaTeX file.\n"
-            "Output ONLY the corrected, fully complete file content. No conversation, no explanations, no markdown blocks."
+            "Guidelines:\n"
+            "1. Output ONLY the corrected, fully complete file content. No conversation, no explanations, no markdown blocks.\n"
+            "2. If the compilation error log complains about a 'missing \\item' or error in '.bbl' file (commonly caused by an empty bibliography file), "
+            "you must resolve it by adding '\\nocite{*}' right above the '\\bibliographystyle' command in the source document so that it compiles successfully."
         )
         
         user_content = (
